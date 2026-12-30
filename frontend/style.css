@@ -1,0 +1,116 @@
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+.gauge-circle {
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+}
+
+@keyframes slideIn {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.toast-anim {
+  animation: slideIn 0.25s ease-out forwards;
+}
+
+/* Recruiter 6-Second Heat-Check Mode */
+#resume-preview.heat-check-on p,
+#resume-preview.heat-check-on li {
+  filter: blur(1.4px);
+  opacity: 0.35;
+  transition: all 0.25s ease;
+}
+
+#resume-preview.heat-check-on h1,
+#resume-preview.heat-check-on h2,
+#resume-preview.heat-check-on .font-bold,
+#resume-preview.heat-check-on strong,
+#resume-preview.heat-check-on .heat-highlight {
+  filter: none !important;
+  opacity: 1 !important;
+  background: rgba(251, 191, 36, 0.28);
+  border-radius: 3px;
+  padding: 0 2px;
+  transition: all 0.25s ease;
+}
+
+#resume-preview.heat-check-on h1 {
+  background: rgba(244, 63, 94, 0.18);
+}
+
+/* Print ke waqt Heat-Check off rahe */
+@media print {
+  #resume-preview.heat-check-on p,
+  #resume-preview.heat-check-on li {
+    filter: none !important;
+    opacity: 1 !important;
+  }
+  #resume-preview.heat-check-on h1,
+  #resume-preview.heat-check-on h2,
+  #resume-preview.heat-check-on .font-bold,
+  #resume-preview.heat-check-on strong,
+  #resume-preview.heat-check-on .heat-highlight {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0 !important; /* Browser ka date, URL aur 1/1 footer hatata hai */
+  }
+
+  html, body {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  /* Parent main aur grid container ko full 100% width par force karein */
+  main,
+  #tab-builder,
+  #tab-builder > .grid {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #print-area-wrapper {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    position: static !important;
+  }
+
+  #resume-preview {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 12mm 14mm !important; /* Clean balanced A4 margins */
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+  }
+
+  .resume-section {
+    break-inside: avoid;
+  }
+}

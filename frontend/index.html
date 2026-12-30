@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATS Pro — AI Resume Builder, Analyzer & Live Job Matcher</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            resume: ['Georgia', 'Cambria', '"Times New Roman"', 'serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Real File Parsing & DOCX Generation Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+            <i class="fa-solid fa-file-shield text-lg"></i>
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900 leading-none">
+              ATS<span class="text-indigo-600">Pro</span>
+            </h1>
+            <p class="text-[11px] font-medium text-slate-500 mt-0.5">AI Backend • Real Parser • Live Jobs</p>
+          </div>
+        </div>
+
+        <nav class="flex items-center bg-slate-100 p-1 rounded-xl gap-1 w-full sm:w-auto overflow-x-auto">
+          <button onclick="switchTab('builder')" id="tab-btn-builder"
+            class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm whitespace-nowrap">
+            <i class="fa-solid fa-pen-to-square"></i><span>1. Resume Builder</span>
+          </button>
+          <button onclick="switchTab('analyzer')" id="tab-btn-analyzer"
+            class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
+            <i class="fa-solid fa-magnifying-glass-chart"></i><span>2. ATS Checker</span>
+          </button>
+          <button onclick="switchTab('jobs')" id="tab-btn-jobs"
+            class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
+            <i class="fa-solid fa-briefcase"></i><span>3. Job Matcher</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- TAB 1: RESUME BUILDER -->
+    <section id="tab-builder" class="space-y-6">
+      <div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Single-Column Industry ATS Resume Builder
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Export real selectable PDF or Microsoft Word (.docx).</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          
+          <select id="template-select" onchange="changeTemplate(this.value)"
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="classic">Template: Classic Serif (FAANG)</option>
+            <option value="modern">Template: Modern Tech (Startups)</option>
+            <option value="compact">Template: Minimal Compact (1-Page)</option>
+          </select>
+
+          <button id="heat-check-btn" onclick="toggleHeatCheck()"
+            class="px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition whitespace-nowrap">
+            <i class="fa-solid fa-eye mr-1"></i> 6-Sec Eye Scan
+          </button>
+
+          <button onclick="clearResumeForm()" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition"><i class="fa-solid fa-trash-can mr-1"></i>Clear</button>
+          <button onclick="loadSampleProfile()" class="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Sample</button>
+          <button onclick="downloadPDF()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold transition"><i class="fa-solid fa-file-pdf mr-1"></i>Download PDF</button>
+          <button onclick="downloadDOCX()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold transition"><i class="fa-solid fa-file-word mr-1"></i>Download DOCX</button>
+          <button onclick="sendBuiltResumeToATS()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-bold transition"><i class="fa-solid fa-bolt mr-1"></i>Send to AI ATS Checker</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="no-print lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-3"><i class="fa-solid fa-user text-indigo-600 mr-2"></i>Personal Information</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="sm:col-span-2"><input id="f-name" type="text" oninput="syncFromForm()" placeholder="Full Name" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
+              <div class="sm:col-span-2"><input id="f-title" type="text" oninput="syncFromForm()" placeholder="Target Role" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
+              <input id="f-email" type="email" oninput="syncFromForm()" placeholder="Email" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+              <input id="f-phone" type="text" oninput="syncFromForm()" placeholder="Phone" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+              <div class="sm:col-span-2"><input id="f-location" type="text" oninput="syncFromForm()" placeholder="Location" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
+              <input id="f-linkedin" type="text" oninput="syncFromForm()" placeholder="LinkedIn URL" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+              <input id="f-github" type="text" oninput="syncFromForm()" placeholder="GitHub URL" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-2"><i class="fa-solid fa-align-left text-indigo-600 mr-2"></i>Professional Summary</h3>
+            <textarea id="f-summary" rows="3" oninput="syncFromForm()" placeholder="2-3 lines summary..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"></textarea>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-2"><i class="fa-solid fa-code text-indigo-600 mr-2"></i>Technical Skills</h3>
+            <textarea id="f-skills" rows="2" oninput="syncFromForm()" placeholder="Python, React, FastAPI, SQL..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"></textarea>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-briefcase text-indigo-600 mr-2"></i>Experience</h3>
+              <button onclick="addExperienceItem()" class="text-xs font-semibold text-indigo-600">+ Add</button>
+            </div>
+            <div id="experience-list" class="space-y-3"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-diagram-project text-indigo-600 mr-2"></i>Projects</h3>
+              <button onclick="addProjectItem()" class="text-xs font-semibold text-indigo-600">+ Add</button>
+            </div>
+            <div id="projects-list" class="space-y-3"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-graduation-cap text-indigo-600 mr-2"></i>Education</h3>
+              <button onclick="addEducationItem()" class="text-xs font-semibold text-indigo-600">+ Add</button>
+            </div>
+            <div id="education-list" class="space-y-3"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-2"><i class="fa-solid fa-certificate text-indigo-600 mr-2"></i>Certifications</h3>
+            <textarea id="f-certifications" rows="2" oninput="syncFromForm()" placeholder="One per line..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"></textarea>
+          </div>
+        </div>
+
+        <div id="print-area-wrapper" class="lg:col-span-7 lg:sticky lg:top-20">
+          <div id="resume-preview" class="bg-white border border-slate-200 shadow-lg rounded-xl p-8 sm:p-10 min-h-[760px] text-slate-900 leading-relaxed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AI BACKEND ATS ANALYZER -->
+    <section id="tab-analyzer" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-cloud-arrow-up text-indigo-600"></i> Upload Your Resume
+            </h2>
+            <p class="text-xs text-slate-500 mt-1 mb-4">Connected to your real <strong>FastAPI + AI + ML Backend</strong>.</p>
+
+            <div id="drop-zone"
+              class="border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-2xl p-6 text-center cursor-pointer transition-all"
+              onclick="document.getElementById('resume-file-input').click()">
+              <input id="resume-file-input" type="file" accept=".pdf,.docx,.txt" class="hidden" onchange="handleFileSelect(event)" />
+              <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-file-arrow-up text-xl"></i>
+              </div>
+              <p class="text-sm font-bold text-slate-800">Drop PDF, DOCX, or TXT here</p>
+              <p class="text-xs text-slate-500 mt-1">or click to browse</p>
+            </div>
+
+            <div id="upload-status" class="hidden mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
+              <span id="upload-filename" class="font-semibold truncate">resume.pdf</span>
+              <span id="upload-wordcount" class="font-bold ml-2">Ready</span>
+            </div>
+
+            <div class="mt-4 pt-4 border-t border-slate-100">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-bold text-slate-700">Resume Text Preview</label>
+                <button onclick="sendBuiltResumeToATS(false)" class="text-[11px] font-semibold text-indigo-600 hover:underline">Use Builder Resume</button>
+              </div>
+              <textarea id="ats-resume-text" rows="5" placeholder="Uploaded file text or paste here..." class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl font-mono"></textarea>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-1"><i class="fa-solid fa-bullseye text-indigo-600 mr-1"></i> Target Job Description (Optional)</h3>
+            <p class="text-xs text-slate-500 mb-3">Paste JD to calculate <strong>ML TF-IDF Cosine Similarity</strong>.</p>
+            <textarea id="ats-jd-text" rows="4" placeholder="Paste job description here..." class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"></textarea>
+
+            <button id="analyze-btn" onclick="runBackendATSAnalysis()"
+              class="mt-4 w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-magnifying-glass-chart"></i> Run Real AI + ML ATS Analysis
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row items-center gap-6">
+              <div class="relative w-36 h-36 flex-shrink-0 flex items-center justify-center">
+                <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="52" stroke="#e2e8f0" stroke-width="10" fill="none" />
+                  <circle id="ats-gauge-arc" class="gauge-circle" cx="60" cy="60" r="52" stroke="#6366f1" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="326.72" stroke-dashoffset="326.72" />
+                </svg>
+                <div class="absolute text-center">
+                  <div id="ats-score-value" class="text-3xl font-extrabold text-slate-900 leading-none">--</div>
+                  <div class="text-[11px] font-semibold text-slate-400 mt-1">OUT OF 100</div>
+                </div>
+              </div>
+              <div class="flex-1 text-center sm:text-left">
+                <span id="ats-verdict-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 mb-2">Waiting for Resume</span>
+                <h3 id="ats-verdict-title" class="text-xl font-extrabold text-slate-900">Ready to Analyze</h3>
+                <p id="ats-verdict-desc" class="text-sm text-slate-500 mt-1">Upload a resume and click Run Analysis to get AI feedback from your FastAPI backend.</p>
+                <p id="ml-similarity-wrap" class="hidden text-xs font-bold text-indigo-700 mt-2">ML Semantic Match Score: <span id="ml-similarity-score">--</span></p>
+                <div class="mt-4">
+                  <button onclick="switchTab('jobs')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                    <i class="fa-solid fa-briefcase mr-1"></i> View Live Matched Jobs &amp; Internships →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-4"><i class="fa-solid fa-tags text-indigo-600 mr-2"></i>Extracted Skills &amp; Missing Keywords</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p class="text-xs font-bold text-emerald-700 mb-2">Extracted Skills (<span id="matched-count">0</span>)</p>
+                <div id="matched-keywords" class="flex flex-wrap gap-1.5"><span class="text-xs text-slate-400">None yet</span></div>
+              </div>
+              <div>
+                <p class="text-xs font-bold text-amber-700 mb-2">Missing Keywords (<span id="missing-count">0</span>)</p>
+                <div id="missing-keywords" class="flex flex-wrap gap-1.5"><span class="text-xs text-slate-400">None yet</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-3"><i class="fa-solid fa-circle-check text-emerald-600 mr-2"></i>Strengths</h3>
+            <ul id="ats-strengths" class="space-y-2 text-xs sm:text-sm text-slate-700"><li class="text-xs text-slate-400">Will appear after analysis.</li></ul>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-3"><i class="fa-solid fa-list-check text-indigo-600 mr-2"></i>Actionable Improvements</h3>
+            <ul id="ats-improvements" class="space-y-2 text-xs sm:text-sm text-slate-700"><li class="text-xs text-slate-400">Will appear after analysis.</li></ul>
+          </div>
+
+          <!-- Resume-to-Interview Trap Detector -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-rose-600"></i> Resume-to-Interview Trap Detector
+              </h3>
+              <button id="trap-btn" onclick="runTrapDetector()"
+                class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">
+                <i class="fa-solid fa-shield-halved mr-1"></i> Detect Trap Questions
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Finds risky claims/metrics on your resume that interviewers will cross-question you on.</p>
+            <div id="interview-traps-container" class="space-y-3">
+              <p class="text-xs text-slate-400">Click "Detect Trap Questions" after uploading or pasting your resume.</p>
+            </div>
+          </div>
+
+
+          <!-- GitHub Repo Proof-Check -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
+              <i class="fa-brands fa-github text-slate-900 text-base"></i> GitHub Repo Proof-Check (Skill Verifier)
+            </h3>
+            <p class="text-xs text-slate-500 mb-3">Checks whether the skills on your resume actually have real public code proof on your GitHub.</p>
+
+            <div class="flex flex-col sm:flex-row gap-2 mb-4">
+              <input id="github-username-input" type="text" placeholder="Enter GitHub username (e.g., octocat)"
+                class="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-800" />
+              <button id="github-check-btn" onclick="runGitHubProofCheck()"
+                class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition whitespace-nowrap">
+                <i class="fa-brands fa-github mr-1"></i> Verify Skills
+              </button>
+            </div>
+
+            <div id="github-proof-result" class="space-y-3">
+              <p class="text-xs text-slate-400">Enter your GitHub username and click "Verify Skills" to check real code proof.</p>
+            </div>
+          </div>
+
+
+          <!-- AI-Slop & Buzzword Detector -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-robot text-purple-600"></i> AI-Slop & Buzzword Detector
+              </h3>
+              <button id="slop-btn" onclick="runAISlopCheck()"
+                class="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition">
+                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Check Authenticity
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Detects generic ChatGPT-style buzzwords that make recruiters instantly skip your resume.</p>
+            <div id="ai-slop-result" class="space-y-3">
+              <p class="text-xs text-slate-400">Click "Check Authenticity" to get your Human Trust Score.</p>
+            </div>
+          </div>
+        
+
+          <!-- ATS Parser X-Ray View -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-x-ray text-cyan-600"></i> ATS Parser X-Ray View
+              </h3>
+              <button id="xray-btn" onclick="toggleATPXRay()"
+                class="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition">
+                <i class="fa-solid fa-code mr-1"></i> Show Bot X-Ray
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">See the exact raw plain text an ATS bot (Workday / Greenhouse) reads from your resume.</p>
+
+            <div id="ats-xray-container" class="hidden space-y-3">
+              <div id="ats-xray-checks" class="flex flex-wrap gap-2"></div>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 overflow-auto max-h-80">
+                <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-2 mb-2">
+                  <span><i class="fa-solid fa-terminal mr-1 text-cyan-400"></i> RAW PARSED STREAM (BOT VIEW)</span>
+                  <span id="xray-word-count">0 words</span>
+                </div>
+                <pre id="ats-xray-text" class="text-xs font-mono text-emerald-300 whitespace-pre-wrap leading-relaxed"></pre>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE JOBS & INTERNSHIPS FROM BACKEND API -->
+    <section id="tab-jobs" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900"><i class="fa-solid fa-briefcase text-indigo-600 mr-2"></i>Live Jobs &amp; Internships</h2>
+            <p class="text-xs text-slate-500 mt-1">Fetched in real-time from your <strong>FastAPI JSearch API</strong> based on your detected role: <strong id="detected-role-label" class="text-indigo-700">Software Developer</strong></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="job-role-input" type="text" placeholder="Role (e.g., AI Engineer)" class="px-3 py-2 text-xs border border-slate-200 rounded-xl w-44" />
+            <input id="job-location-input" type="text" value="India" placeholder="Location" class="px-3 py-2 text-xs border border-slate-200 rounded-xl w-28" />
+            <select id="job-type-select" class="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white">
+              <option value="all">All Jobs</option>
+              <option value="internship">Internships Only</option>
+            </select>
+            <button onclick="manualFetchJobs()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+              Search Live Jobs
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real Backend Live Job Cards -->
+      <div id="live-jobs-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="col-span-2 bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
+          Run an ATS Analysis or click <strong>Search Live Jobs</strong> above to fetch real-time apply links from your backend.
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Custom JavaScript -->
+  <script src="script.js"></script>
+</body>
+</html>
