@@ -5,7 +5,7 @@ pypdf
 python-docx
 google-genai
 # sentence-transformers
-# scikit-learn
+scikit-learn
 requests
 python-dotenv
 pydantic
