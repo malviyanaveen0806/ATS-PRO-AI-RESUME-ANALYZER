@@ -1,7 +1,7 @@
 // =========================================================================
 // BACKEND API CONNECTION (Change URL here after deploying to Render)
 // =========================================================================
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "https://ats-pro-ai-resume-analyzer.onrender.com";
 
 if (window.pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
