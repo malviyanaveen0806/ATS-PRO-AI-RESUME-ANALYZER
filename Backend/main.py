@@ -291,3 +291,57 @@ def check_ai_slop(req: AISlopRequest):
         "verdict": verdict,
         "detected": detected
     }
+    
+    
+class ParseToBuilderRequest(BaseModel):
+    resume_text: str
+
+@app.post("/api/parse-to-builder")
+def parse_resume_to_builder(req: ParseToBuilderRequest):
+    from ats_engine import client
+    from google.genai import types
+    import json
+
+    prompt = f"""
+    Extract this resume text into structured JSON strictly matching this format.
+    If a field is missing, return empty string "" or empty list [].
+    Do NOT invent any details. Preserve original bullets (joined by \\n).
+
+    {{
+      "name": "",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "linkedin": "",
+      "github": "",
+      "summary": "",
+      "skills": "comma separated skills string",
+      "experience": [
+        {{"role": "", "company": "", "duration": "", "bullets": "line1\\nline2"}}
+      ],
+      "projects": [
+        {{"name": "", "tech": "", "link": "", "bullets": "line1\\nline2"}}
+      ],
+      "education": [
+        {{"degree": "", "school": "", "year": "", "score": ""}}
+      ],
+      "certifications": "line1\\nline2"
+    }}
+
+    Resume Text:
+    {req.resume_text[:10000]}
+    """
+
+    for model_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(response_mime_type="application/json")
+            )
+            return {"success": True, "resume_data": json.loads(response.text)}
+        except Exception:
+            continue
+
+    raise HTTPException(status_code=500, detail="Could not parse resume into structured fields.")
