@@ -415,6 +415,9 @@ function renderResumePreview() {
       ${contacts.length ? `<p class="${t.contact}">${contacts.map(escapeHtml).join(' &nbsp;|&nbsp; ')}</p>` : ''}
     </div>`;
 
+      
+
+
   if (r.summary) {
     html += `<div class="${t.section}">
       <h2 class="${t.heading}">Professional Summary</h2>
@@ -779,5 +782,61 @@ function toggleATPXRay() {
     btn.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i> Hide Bot X-Ray';
   } else {
     btn.innerHTML = '<i class="fa-solid fa-code mr-1"></i> Show Bot X-Ray';
+  }
+}
+
+// Import Uploaded Resume into Builder for Clean Editing & A4 PDF Export
+async function importResumeToBuilder() {
+  const btn = document.getElementById('import-edit-btn');
+  const rawText = (window.lastParsedResumeText || document.getElementById('ats-resume-text')?.value || '').trim();
+
+  if (rawText.length < 30) {
+    showToast('Pehle Tab 2 mein apna resume upload karke Run Analysis karein!', 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Importing...';
+  showToast('Extracting your resume fields into Builder...', 'info');
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/parse-to-builder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resume_text: rawText })
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.detail || 'Could not parse resume.');
+    }
+
+    const parsed = data.resume_data || {};
+    resumeState = {
+      name: parsed.name || '',
+      title: parsed.title || '',
+      email: parsed.email || '',
+      phone: parsed.phone || '',
+      location: parsed.location || '',
+      linkedin: parsed.linkedin || '',
+      github: parsed.github || '',
+      summary: parsed.summary || '',
+      skills: parsed.skills || '',
+      experience: Array.isArray(parsed.experience) ? parsed.experience : [],
+      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      education: Array.isArray(parsed.education) ? parsed.education : [],
+      certifications: parsed.certifications || ''
+    };
+
+    populateFormFromState();
+    renderDynamicFormLists();
+    renderResumePreview();
+    switchTab('builder');
+    showToast('Resume imported! Edit anything & click Download PDF (A4).', 'success');
+  } catch (err) {
+    showToast(`Import failed: ${err.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-pen-to-square mr-1"></i> Edit in Builder &amp; Export A4 PDF';
   }
 }
