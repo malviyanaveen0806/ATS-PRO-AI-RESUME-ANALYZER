@@ -1,0 +1,104 @@
+// frontend/auth.js
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+
+// Aapka Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyB3Yoi_QY04vc_IeiKCaH0nvgQ7V13bg7A",
+  authDomain: "atspro-d54ec.firebaseapp.com",
+  projectId: "atspro-d54ec",
+  storageBucket: "atspro-d54ec.firebasestorage.app",
+  messagingSenderId: "189253168126",
+  appId: "1:189253168126:web:d6ff31da545e0cce8caeaf"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
+
+// 1. Modal Open / Close (Yeh missing tha!)
+window.openAuthModal = () => {
+  document.getElementById("auth-modal")?.classList.remove("hidden");
+};
+
+window.closeAuthModal = () => {
+  document.getElementById("auth-modal")?.classList.add("hidden");
+  const errBox = document.getElementById("auth-error");
+  if (errBox) {
+    errBox.innerText = "";
+    errBox.classList.add("hidden");
+  }
+};
+
+function showAuthError(msg) {
+  const errBox = document.getElementById("auth-error");
+  if (errBox) {
+    errBox.innerText = msg;
+    errBox.classList.remove("hidden");
+  } else {
+    alert(msg);
+  }
+}
+
+// 2. Google 1-Click Sign-In
+window.loginWithGoogle = async () => {
+  try {
+    await signInWithPopup(auth, googleProvider);
+    window.closeAuthModal();
+  } catch (err) {
+    showAuthError("Google login failed: " + err.message);
+  }
+};
+
+// 3. Email / Password Login & Sign-Up Handler (Yeh bhi missing tha!)
+window.handleEmailAuth = async (e, mode) => {
+  if (e && e.preventDefault) e.preventDefault();
+  const email = document.getElementById("auth-email")?.value.trim();
+  const password = document.getElementById("auth-password")?.value;
+
+  if (!email || !password) {
+    showAuthError("Please enter both email and password.");
+    return;
+  }
+
+  try {
+    if (mode === "signup") {
+      await createUserWithEmailAndPassword(auth, email, password);
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+    }
+    window.closeAuthModal();
+  } catch (err) {
+    showAuthError(err.message.replace("Firebase: ", ""));
+  }
+};
+
+// 4. Logout
+window.logoutUser = async () => {
+  await signOut(auth);
+};
+
+// 5. Login State Tracker (Guest vs Logged-in UI update)
+onAuthStateChanged(auth, (user) => {
+  window.currentUser = user || null;
+  const authBtn = document.getElementById("auth-nav-btn");
+  const userInfo = document.getElementById("user-profile-bar");
+  const userName = document.getElementById("user-display-name");
+
+  if (user) {
+    authBtn?.classList.add("hidden");
+    userInfo?.classList.remove("hidden");
+    if (userName) userName.innerText = user.displayName || user.email.split("@")[0];
+  } else {
+    authBtn?.classList.remove("hidden");
+    userInfo?.classList.add("hidden");
+  }
+});
