@@ -155,12 +155,16 @@ async function runBackendATSAnalysis() {
       runGitHubProofCheck();
     }
     showToast('AI + ML Analysis Complete!', 'success');
-
-    if (data.analysis.detected_role) {
-      document.getElementById('job-role-input').value = data.analysis.detected_role;
-      document.getElementById('detected-role-label').textContent = data.analysis.detected_role;
-      fetchLiveJobsFromBackend(data.analysis.detected_role, document.getElementById('job-location-input').value || 'India', document.getElementById('job-type-select').value);
+     
+    console.log("DEBUG:", { hasFunction: typeof window.saveATSHistory, user: window.currentUser, score: data.analysis?.overall_score });
+    
+    if (typeof window.saveATSHistory === "function") {
+      const analysis = data.analysis || {};
+      const roleToSave = analysis.detected_role || document.getElementById("detected-role-label")?.innerText || "Software Developer";
+      const scoreToSave = analysis.overall_score ?? 0;
+      window.saveATSHistory(scoreToSave, roleToSave, resumeTextForGit);
     }
+    
   } catch (err) {
     console.error('ATS Error:', err);
     showToast(`Error: ${err.message}`, 'error');
@@ -839,4 +843,16 @@ async function importResumeToBuilder() {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-pen-to-square mr-1"></i> Edit in Builder &amp; Export A4 PDF';
   }
+}
+
+
+function saveCurrentBuilderResume() {
+  const resumeData = {
+    name: document.getElementById("f-name")?.value || "",
+    title: document.getElementById("f-title")?.value || "",
+    email: document.getElementById("f-email")?.value || "",
+    summary: document.getElementById("f-summary")?.value || "",
+    skills: document.getElementById("f-skills")?.value || ""
+  };
+  window.saveResumeToCloud(resumeData);
 }

@@ -124,6 +124,10 @@
           <button onclick="downloadPDF()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold transition"><i class="fa-solid fa-file-pdf mr-1"></i>Download PDF</button>
           <button onclick="downloadDOCX()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold transition"><i class="fa-solid fa-file-word mr-1"></i>Download DOCX</button>
           <button onclick="sendBuiltResumeToATS()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-bold transition"><i class="fa-solid fa-bolt mr-1"></i>Send to AI ATS Checker</button>
+          <button onclick="saveCurrentBuilderResume()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold transition">
+            <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Save to Cloud
+          </button>
         </div>
       </div>
 
@@ -411,10 +415,6 @@
 
   </main>
 
-  <!-- Custom JavaScript -->
-  <script src="script.js"></script>
-
-
   <!-- Auth Modal -->
   <div id="auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 relative">
@@ -463,6 +463,8 @@
   </div>
 
   <!-- Firebase Auth Module -->
-  <script type="module" src="auth.js"></script>
+  <script type="module" src="auth.js?v=4"></script>
+  <!-- Custom JavaScript -->
+  <script src="script.js?v=4"></script>
 </body>
 </html>

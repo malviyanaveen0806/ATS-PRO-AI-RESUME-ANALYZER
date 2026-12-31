@@ -1,5 +1,6 @@
 // frontend/auth.js
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+
 import {
   getAuth,
   GoogleAuthProvider,
@@ -9,6 +10,17 @@ import {
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+
+// / 1. Existing imports ke neeche ye line add karein:
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  orderBy,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
 
 // Aapka Firebase Config
 const firebaseConfig = {
@@ -22,13 +34,14 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
+
 
 // 1. Modal Open / Close (Yeh missing tha!)
 window.openAuthModal = () => {
   document.getElementById("auth-modal")?.classList.remove("hidden");
 };
-
 window.closeAuthModal = () => {
   document.getElementById("auth-modal")?.classList.add("hidden");
   const errBox = document.getElementById("auth-error");
@@ -102,3 +115,72 @@ onAuthStateChanged(auth, (user) => {
     userInfo?.classList.add("hidden");
   }
 });
+
+
+// 3. ATS Score History Save karein
+// window.saveATSHistory = async (score, role, resumeText) => {
+//   if (!auth.currentUser) return; // Guest mode mein skip
+//   try {
+//     await addDoc(collection(db, "users", auth.currentUser.uid, "ats_history"), {
+//       score: score,
+//       role: role || "Software Developer",
+//       resumeSnippet: (resumeText || "").slice(0, 150),
+//       createdAt: serverTimestamp()
+//     });
+//     console.log("ATS history saved!");
+//   } catch (err) {
+//     console.error("Failed to save ATS history:", err);
+//   }
+// };
+
+window.saveATSHistory = async (score, role, resumeText) => {
+  if (!auth.currentUser) {
+    console.log("Guest mode: login nahi hai, score save nahi hua.");
+    return;
+  }
+  try {
+    const docRef = await addDoc(collection(db, "users", auth.currentUser.uid, "ats_history"), {
+      score: Number(score) || 0,
+      role: role || "Software Developer",
+      resumeSnippet: (resumeText || "").slice(0, 150),
+      createdAt: serverTimestamp()
+    });
+    console.log("✅ Saved to Firestore! Doc ID:", docRef.id);
+  } catch (err) {
+    console.error("❌ Firestore Save Error:", err.code, err.message);
+  }
+};
+
+
+// 4. ATS Score History Load karein
+window.loadATSHistory = async () => {
+  if (!auth.currentUser) return [];
+  try {
+    const q = query(
+      collection(db, "users", auth.currentUser.uid, "ats_history"),
+      orderBy("createdAt", "desc")
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  } catch (err) {
+    console.error("Failed to load history:", err);
+    return [];
+  }
+};
+
+// 5. Resume Builder Data Cloud mein Save karein
+window.saveResumeToCloud = async (resumeData) => {
+  if (!auth.currentUser) {
+    window.openAuthModal(); // Login nahi hai toh modal khol do
+    return;
+  }
+  try {
+    await addDoc(collection(db, "users", auth.currentUser.uid, "saved_resumes"), {
+      ...resumeData,
+      updatedAt: serverTimestamp()
+    });
+    alert("Resume cloud par save ho gaya!");
+  } catch (err) {
+    alert("Save error: " + err.message);
+  }
+};
