@@ -34,7 +34,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = getFirestore(app,"default");
 const googleProvider = new GoogleAuthProvider();
 
 
@@ -170,17 +170,22 @@ window.loadATSHistory = async () => {
 
 // 5. Resume Builder Data Cloud mein Save karein
 window.saveResumeToCloud = async (resumeData) => {
-  if (!auth.currentUser) {
-    window.openAuthModal(); // Login nahi hai toh modal khol do
-    return;
-  }
+  if (!auth.currentUser) return window.openAuthModal();
   try {
     await addDoc(collection(db, "users", auth.currentUser.uid, "saved_resumes"), {
       ...resumeData,
       updatedAt: serverTimestamp()
     });
-    alert("Resume cloud par save ho gaya!");
+    if (typeof showToast === "function") {
+      showToast("Resume saved to your profile!", "success");
+    } else {
+      alert("Resume saved to your profile!");
+    }
   } catch (err) {
-    alert("Save error: " + err.message);
+    if (typeof showToast === "function") {
+      showToast("Could not save resume: " + err.message, "error");
+    } else {
+      alert("Save error: " + err.message);
+    }
   }
 };

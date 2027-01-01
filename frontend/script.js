@@ -856,3 +856,54 @@ function saveCurrentBuilderResume() {
   };
   window.saveResumeToCloud(resumeData);
 }
+
+// Score History Modal
+async function openHistoryModal() {
+  const modal = document.getElementById("history-modal");
+  const container = document.getElementById("history-list-container");
+  if (!modal || !container) return;
+
+  modal.classList.remove("hidden");
+  container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading your score history...</p>`;
+
+  if (typeof window.loadATSHistory !== "function") {
+    container.innerHTML = `<p class="text-xs text-rose-600 text-center py-6">History service not ready. Please refresh.</p>`;
+    return;
+  }
+
+  const history = await window.loadATSHistory();
+
+  if (!history.length) {
+    container.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">No saved scores yet. Run an ATS analysis to track your progress!</p>`;
+    return;
+  }
+
+  container.innerHTML = history.map(item => {
+    const score = Number(item.score || 0);
+    const badgeColor = score >= 80
+      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+      : score >= 60
+      ? "bg-amber-50 text-amber-700 border-amber-200"
+      : "bg-rose-50 text-rose-700 border-rose-200";
+
+    const dateStr = item.createdAt?.toDate
+      ? item.createdAt.toDate().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+      : "Just now";
+
+    return `
+      <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.role || "Software Developer")}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(dateStr)}</p>
+        </div>
+        <span class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold border ${badgeColor}">
+          ${score}/100
+        </span>
+      </div>
+    `;
+  }).join("");
+}
+
+function closeHistoryModal() {
+  document.getElementById("history-modal")?.classList.add("hidden");
+}
