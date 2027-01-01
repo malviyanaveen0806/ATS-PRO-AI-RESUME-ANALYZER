@@ -44,14 +44,23 @@ const googleProvider = new GoogleAuthProvider();
 // 1. Modal Open / Close (Yeh missing tha!)
 window.openAuthModal = () => {
   document.getElementById("auth-modal")?.classList.remove("hidden");
+  const emailInput = document.getElementById("auth-email");
+  const savedEmail = localStorage.getItem("atspro_last_email");
+  if (emailInput && savedEmail && !emailInput.value) {
+    emailInput.value = savedEmail;
+    document.getElementById("auth-password")?.focus();
+  }
 };
+
+
 window.closeAuthModal = () => {
   document.getElementById("auth-modal")?.classList.add("hidden");
-  const errBox = document.getElementById("auth-error");
-  if (errBox) {
-    errBox.innerText = "";
-    errBox.classList.add("hidden");
-  }
+
+  // Password field aur eye icon ko wapas hidden state par reset karo
+  const pwdInput = document.getElementById("auth-password");
+  const eyeIcon = document.getElementById("auth-password-eye");
+  if (pwdInput) pwdInput.type = "password";
+  if (eyeIcon) eyeIcon.className = "fa-solid fa-eye text-sm";
 };
 
 function showAuthError(msg) {
@@ -74,16 +83,60 @@ window.loginWithGoogle = async () => {
   }
 };
 
+
+window.toggleAuthPassword = () => {
+  const input = document.getElementById("auth-password");
+  const icon = document.getElementById("auth-password-eye");
+  if (!input || !icon) return;
+
+  const isHidden = input.type === "password";
+  input.type = isHidden ? "text" : "password";
+  icon.className = isHidden
+    ? "fa-solid fa-eye-slash text-sm"
+    : "fa-solid fa-eye text-sm";
+};
+
 // 3. Email / Password Login & Sign-Up Handler (Yeh bhi missing tha!)
+// window.handleEmailAuth = async (e, mode) => {
+//   if (e && e.preventDefault) e.preventDefault();
+//   const email = document.getElementById("auth-email")?.value.trim();
+//   const password = document.getElementById("auth-password")?.value;
+//   if (!email || !password) return showAuthError("Enter both email and password.");
+
+//   try {
+//     if (mode === "signup") {
+//       await createUserWithEmailAndPassword(auth, email, password);
+//     } else {
+//       await signInWithEmailAndPassword(auth, email, password);
+//     }
+//     localStorage.setItem("atspro_last_email", email); // Save only email
+//     window.closeAuthModal();
+//   } catch (err) {
+//     showAuthError(err.message.replace("Firebase: ", ""));
+//   }
+// };
+
+
+function getFriendlyAuthError(err) {
+  const code = err?.code || "";
+  const map = {
+    "auth/invalid-credential": "Incorrect email or password. Please try again.",
+    "auth/wrong-password": "Incorrect password. Please try again.",
+    "auth/user-not-found": "No account found with this email. Try signing up.",
+    "auth/email-already-in-use": "This email is already registered. Please sign in instead.",
+    "auth/invalid-email": "Please enter a valid email address.",
+    "auth/weak-password": "Password should be at least 6 characters long.",
+    "auth/too-many-requests": "Too many failed attempts. Please wait a few minutes and try again.",
+    "auth/network-request-failed": "Network error. Please check your internet connection."
+  };
+  return map[code] || "Something went wrong. Please try again.";
+}
+
 window.handleEmailAuth = async (e, mode) => {
   if (e && e.preventDefault) e.preventDefault();
   const email = document.getElementById("auth-email")?.value.trim();
   const password = document.getElementById("auth-password")?.value;
-
-  if (!email || !password) {
-    showAuthError("Please enter both email and password.");
-    return;
-  }
+  if (!email || !password) return showAuthError("Please enter both email and password.");
 
   try {
     if (mode === "signup") {
@@ -91,9 +144,10 @@ window.handleEmailAuth = async (e, mode) => {
     } else {
       await signInWithEmailAndPassword(auth, email, password);
     }
+    localStorage.setItem("atspro_last_email", email);
     window.closeAuthModal();
   } catch (err) {
-    showAuthError(err.message.replace("Firebase: ", ""));
+    showAuthError(getFriendlyAuthError(err));
   }
 };
 
