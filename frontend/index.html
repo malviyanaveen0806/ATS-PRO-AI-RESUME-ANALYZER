@@ -1,5 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html> 
+<html lang="en"> 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -137,10 +137,10 @@
             class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
             <i class="fa-solid fa-briefcase"></i><span>3. Job Matcher</span>
           </button>
-          <button onclick="openHistoryModal()"
+          <!-- <button onclick="openHistoryModal()"
             class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
             <i class="fa-solid fa-clock-rotate-left mr-1"></i> Score History
-          </button>
+          </button> -->
         </nav>
 
         <!-- Right: Auth (Sign In / Logged-in User) -->
@@ -341,10 +341,9 @@
                     <i class="fa-solid fa-briefcase mr-1"></i> View Live Matched Jobs &amp; Internships →
                   </button>
                   <br><br>
-                  
-                  <button id="import-edit-btn" onclick="importResumeToBuilder()"
-                    class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
-                    <i class="fa-solid fa-pen-to-square mr-1"></i> Edit in Builder &amp; Export A4 PDF
+                  <button id="save-analyzed-btn" onclick="saveAnalyzedResumeToProfile()"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">
+                    <i class="fa-solid fa-bookmark"></i> Save Resume
                   </button>
                 </div>
               </div>
@@ -483,6 +482,8 @@
           </div>
         </div>
       </div>
+
+      <div id="startup-boards-bar"></div>
 
       <!-- Real Backend Live Job Cards -->
       <div id="live-jobs-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">

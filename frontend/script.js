@@ -233,7 +233,64 @@ function manualFetchJobs() {
   fetchLiveJobsFromBackend(role, location, jobType);
 }
 
+// Direct Startup Job Boards (Role-matched links)
+function renderStartupBoardLinks(role, location = 'India') {
+  const container = document.getElementById('startup-boards-bar');
+  if (!container) return;
+
+  const q = encodeURIComponent(role || 'Software Developer');
+  const loc = encodeURIComponent(location || 'India');
+
+  const boards = [
+    {
+      name: 'Wellfound',
+      tag: 'Startups',
+      url: `https://wellfound.com/jobs?query=${q}`,
+      color: 'bg-slate-900 hover:bg-slate-800 text-white'
+    },
+    {
+      name: 'Y Combinator',
+      tag: 'YC Startups',
+      url: `https://www.workatastartup.com/jobs?query=${q}`,
+      color: 'bg-orange-600 hover:bg-orange-700 text-white'
+    },
+    {
+      name: 'Cutshort',
+      tag: 'India Startups',
+      url: `https://cutshort.io/jobs/${q.toLowerCase().replace(/%20/g, '-')}-jobs`,
+      color: 'bg-indigo-600 hover:bg-indigo-700 text-white'
+    },
+    {
+      name: 'Instahyre',
+      tag: 'Tech Startups',
+      url: `https://www.instahyre.com/search-jobs/?skills=${q}&location=${loc}`,
+      color: 'bg-emerald-600 hover:bg-emerald-700 text-white'
+    }
+  ];
+
+  container.innerHTML = `
+    <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 mb-4">
+      <p class="text-xs font-bold text-indigo-900 mb-2.5">
+        <i class="fa-solid fa-rocket text-indigo-600 mr-1.5"></i>
+        Direct Startup Jobs for "${escapeHtml(role)}"
+      </p>
+      <div class="flex flex-wrap gap-2">
+        ${boards.map(b => `
+          <a href="${escapeAttr(b.url)}" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm ${b.color}">
+            ${escapeHtml(b.name)}
+            <span class="opacity-80 font-normal text-[10px]">• ${escapeHtml(b.tag)}</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+          </a>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+
 async function fetchLiveJobsFromBackend(role, location = 'India', jobType = 'all') {
+  renderStartupBoardLinks(role, location);
   const container = document.getElementById('live-jobs-container');
   container.innerHTML = `<div class="col-span-2 p-8 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Fetching live jobs for "${escapeHtml(role)}"...</div>`;
 
@@ -242,7 +299,7 @@ async function fetchLiveJobsFromBackend(role, location = 'India', jobType = 'all
     const response = await fetch(url);
     const data = await response.json();
     console.log('Jobs Response:', data);
-
+    
     if (!response.ok || !data.success) throw new Error('Failed to fetch jobs');
     renderLiveJobCards(data.jobs || []);
   } catch (err) {
@@ -810,19 +867,20 @@ function toggleATPXRay() {
   }
 }
 
-// Import Uploaded Resume into Builder for Clean Editing & A4 PDF Export
-async function importResumeToBuilder() {
-  const btn = document.getElementById('import-edit-btn');
+// Save Analyzed / Uploaded Resume Directly to User Profile
+async function saveAnalyzedResumeToProfile() {
+  if (!requireAuth('save this resume to your profile')) return;
+
+  const btn = document.getElementById('save-analyzed-btn');
   const rawText = (window.lastParsedResumeText || document.getElementById('ats-resume-text')?.value || '').trim();
 
   if (rawText.length < 30) {
-    showToast('Pehle Tab 2 mein apna resume upload karke Run Analysis karein!', 'error');
+    showToast('First, upload your resume and click Run Analysis!', 'error');
     return;
   }
 
   btn.disabled = true;
-  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Importing...';
-  showToast('Extracting your resume fields into Builder...', 'info');
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Saving...';
 
   try {
     const res = await fetch(`${API_BASE_URL}/api/parse-to-builder`, {
@@ -837,9 +895,9 @@ async function importResumeToBuilder() {
     }
 
     const parsed = data.resume_data || {};
-    resumeState = {
-      name: parsed.name || '',
-      title: parsed.title || '',
+    const resumePayload = {
+      name: parsed.name || 'Analyzed Resume',
+      title: parsed.title || document.getElementById('ats-verdict-title')?.textContent || 'Resume',
       email: parsed.email || '',
       phone: parsed.phone || '',
       location: parsed.location || '',
@@ -853,17 +911,21 @@ async function importResumeToBuilder() {
       certifications: parsed.certifications || ''
     };
 
-    populateFormFromState();
-    renderDynamicFormLists();
-    renderResumePreview();
-    switchTab('builder');
-    showToast('Resume imported! Edit anything & click Download PDF (A4).', 'success');
+    const savedId = await window.saveResumeToCloud(resumePayload, null);
+    if (savedId) {
+      btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Saved to Profile';
+      setTimeout(() => {
+        btn.innerHTML = '<i class="fa-solid fa-bookmark mr-1"></i> Save Resume';
+        btn.disabled = false;
+      }, 2500);
+      return;
+    }
   } catch (err) {
-    showToast(`Import failed: ${err.message}`, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fa-solid fa-pen-to-square mr-1"></i> Edit in Builder &amp; Export A4 PDF';
+    showToast(`Save failed: ${err.message}`, 'error');
   }
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-bookmark mr-1"></i> Save Resume';
 }
 
 
