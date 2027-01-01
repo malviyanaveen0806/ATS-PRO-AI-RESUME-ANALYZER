@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from resume_parser import extract_text_from_file
 from ats_engine import analyze_resume_with_ai
 from job_matcher import fetch_live_jobs
+import re
 
 app = FastAPI(title="ATSPro Real-World API")
 app.add_middleware(
@@ -17,20 +18,119 @@ app.add_middleware(
 def home():
     return {"status":"ATSPro Backend Running"}
 
+def calculate_deterministic_ats_metrics(resume_text: str, jd_text: str = "") -> dict:
+    text_lower = resume_text.lower()
+    words = re.findall(r"\b\w+\b", resume_text)
+    word_count = len(words)
+
+    # 1. Formatting & Parseability (15 pts)
+    has_email = bool(re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}", resume_text))
+    has_phone = bool(re.search(r"(\+?\d{1,3}[\s-]?)?\d{10}", resume_text))
+    has_linkedin_or_github = bool(re.search(r"(linkedin\.com|github\.com)", text_lower))
+    required_sections = ["experience", "education", "skills", "project"]
+    found_sections = sum(1 for sec in required_sections if sec in text_lower)
+    has_broken_symbols = bool(re.search(r"[■◆●□▪▸►]", resume_text))
+
+    format_score = 0
+    if has_email: format_score += 3
+    if has_phone: format_score += 3
+    if has_linkedin_or_github: format_score += 2
+    format_score += min(found_sections, 4) * 1.5  # up to 6 pts
+    if not has_broken_symbols: format_score += 1
+    format_score = round(min(format_score, 15))
+
+    # 2. Impact & Quantification (20 pts)
+    metrics_found = re.findall(r"\b\d+(?:\.\d+)?%|\$\d+|₹\d+|\b\d+\+\s*(?:users|clients|repos|apis|projects|x\b)", text_lower)
+    action_verbs = [
+        "built", "developed", "engineered", "designed", "implemented", "optimized",
+        "reduced", "increased", "automated", "deployed", "scaled", "created", "led",
+        "architected", "improved", "delivered", "integrated", "launched", "migrated"
+    ]
+    verbs_found = sum(1 for v in action_verbs if re.search(rf"\b{v}\b", text_lower))
+    impact_score = min(len(metrics_found) * 2.5, 12) + min(verbs_found * 1.0, 8)
+    impact_score = round(min(impact_score, 20))
+
+    # 3. Length & Readability (15 pts)
+    if 300 <= word_count <= 850:
+        length_score = 15
+    elif 200 <= word_count < 300 or 850 < word_count <= 1050:
+        length_score = 11
+    elif 120 <= word_count < 200 or 1050 < word_count <= 1250:
+        length_score = 7
+    else:
+        length_score = 4
+
+    # 4. JD Keyword Match (35 pts)
+    jd_keyword_score = 0
+    if jd_text and len(jd_text.strip()) > 20:
+        stopwords = {
+            "and", "the", "for", "with", "that", "this", "from", "have", "will", "your",
+            "are", "you", "our", "not", "all", "can", "was", "but", "about", "more",
+            "work", "team", "role", "experience", "years", "strong", "skills", "good",
+            "ability", "knowledge", "required", "preferred", "using", "into", "their"
+        }
+        jd_words = set(re.findall(r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b", jd_text.lower()))
+        meaningful_jd = [w for w in jd_words if w not in stopwords]
+
+        matched_count = sum(1 for kw in meaningful_jd if re.search(rf"\b{re.escape(kw)}\b", text_lower))
+        if meaningful_jd:
+            ratio = matched_count / len(meaningful_jd)
+            jd_keyword_score = round(min((ratio / 0.65) * 35, 35))
+    else:
+        core_tech = [
+            "python", "java", "javascript", "react", "node", "sql", "fastapi", "django",
+            "aws", "docker", "git", "ml", "machine learning", "html", "css", "api", "rest",
+            "mongodb", "postgresql"
+        ]
+        hits = sum(1 for t in core_tech if re.search(rf"\b{re.escape(t)}\b", text_lower))
+        jd_keyword_score = round(min(hits * 3.5, 25))
+
+    deterministic_subtotal = format_score + impact_score + length_score + jd_keyword_score  # max 85 pts
+
+    return {
+        "deterministic_subtotal": deterministic_subtotal,
+        "breakdown": {
+            "keyword_match": f"{jd_keyword_score}/35",
+            "impact_metrics": f"{impact_score}/20",
+            "formatting_parseability": f"{format_score}/15",
+            "length_readability": f"{length_score}/15"
+        },
+        "word_count": word_count
+    }
+
+
 @app.post("/api/analyze-resume")
 async def analyze_resume(
-    file:UploadFile = File(...),
+    file: UploadFile = File(...),
     job_description: str = Form("")
 ):
     try:
         file_bytes = await file.read()
-        resume_text = extract_text_from_file(file_bytes,file.filename)
+        resume_text = extract_text_from_file(file_bytes, file.filename)
         if not resume_text:
-            raise HTTPException(status_code=400,detail = "Resume se text extract nahi ho paya")
-        analysis  = analyze_resume_with_ai(resume_text,job_description)
-        return {"success":True,"analysis":analysis,"extracted_text": resume_text}
+            raise HTTPException(status_code=400, detail="Resume se text extract nahi ho paya")
+
+        # 1. Deterministic MNC rule-based score (out of 85)
+        metrics = calculate_deterministic_ats_metrics(resume_text, job_description)
+
+        # 2. AI analysis (existing function)
+        analysis = analyze_resume_with_ai(resume_text, job_description)
+
+        # 3. Lock final accurate score (deterministic subtotal + capped AI relevance up to 15)
+        if isinstance(analysis, dict):
+            raw_ai_score = int(analysis.get("overall_score", 60))
+            ai_rel = max(0, min(15, round((raw_ai_score / 100) * 15)))
+            final_score = max(0, min(100, metrics["deterministic_subtotal"] + ai_rel))
+
+            analysis["overall_score"] = final_score
+            analysis["score_breakdown"] = {
+                **metrics["breakdown"],
+                "role_relevance_clarity": f"{ai_rel}/15"
+            }
+
+        return {"success": True, "analysis": analysis, "extracted_text": resume_text}
     except Exception as e:
-        raise HTTPException(status_code=500,detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e))
     
 
 @app.get("/api/jobs")
@@ -226,8 +326,6 @@ def github_proof_check(req: GitHubProofRequest):
         raise HTTPException(status_code=500, detail=str(e))
     
 
-
-import re
 
 AI_SLOP_WORDS = {
     "spearheaded": "Led or built",
