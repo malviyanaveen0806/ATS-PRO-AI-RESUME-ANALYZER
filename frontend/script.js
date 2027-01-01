@@ -312,6 +312,7 @@ function loadSampleProfile() {
 function clearResumeForm() {
   resumeState = { name: '', title: '', email: '', phone: '', location: '', linkedin: '', github: '', summary: '', skills: '', experience: [], projects: [], education: [], certifications: '' };
   populateFormFromState(); renderDynamicFormLists(); renderResumePreview();
+  activeResumeDocId = null;
 }
 
 function populateFormFromState() {
@@ -866,15 +867,14 @@ async function importResumeToBuilder() {
 }
 
 
-function saveCurrentBuilderResume() {
-  const resumeData = {
-    name: document.getElementById("f-name")?.value || "",
-    title: document.getElementById("f-title")?.value || "",
-    email: document.getElementById("f-email")?.value || "",
-    summary: document.getElementById("f-summary")?.value || "",
-    skills: document.getElementById("f-skills")?.value || ""
-  };
-  window.saveResumeToCloud(resumeData);
+let activeResumeDocId = null;
+
+async function saveCurrentBuilderResume() {
+  if (!requireAuth('save your resume')) return;
+  const savedId = await window.saveResumeToCloud({ ...resumeState }, activeResumeDocId);
+  if (savedId) {
+    activeResumeDocId = savedId;
+  }
 }
 
 // Score History Modal
@@ -927,4 +927,160 @@ async function openHistoryModal() {
 
 function closeHistoryModal() {
   document.getElementById("history-modal")?.classList.add("hidden");
+}
+
+
+// =====================
+let cachedProfileResumes = [];
+
+async function openProfileModal() {
+  if (!requireAuth('view your profile')) return;
+
+  const modal = document.getElementById("profile-modal");
+  const nameEl = document.getElementById("profile-user-name");
+  const emailEl = document.getElementById("profile-user-email");
+  const resumesBox = document.getElementById("profile-resumes-list");
+  const scoresBox = document.getElementById("profile-scores-list");
+
+  if (!modal) return;
+  modal.classList.remove("hidden");
+
+  const u = window.currentUser;
+  if (nameEl) nameEl.textContent = u?.displayName || u?.email?.split("@")[0] || "User";
+  if (emailEl) emailEl.textContent = u?.email || "";
+
+  resumesBox.innerHTML = `<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading resumes...</p>`;
+  scoresBox.innerHTML = `<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading scores...</p>`;
+
+  const [resumes, scores] = await Promise.all([
+    typeof window.loadSavedResumes === "function" ? window.loadSavedResumes() : [],
+    typeof window.loadATSHistory === "function" ? window.loadATSHistory() : []
+  ]);
+
+  cachedProfileResumes = resumes;
+
+  // Render Saved Resumes
+  if (!resumes.length) {
+    resumesBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No saved resumes yet. Build one and click <strong>Save Resume</strong>!</p>`;
+  } else {
+    resumesBox.innerHTML = resumes.map(r => {
+      const updatedStr = r.updatedAt?.toDate
+        ? r.updatedAt.toDate().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+        : "Recently";
+      return `
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(r.name || "Untitled Resume")}</p>
+            <p class="text-[11px] text-slate-500 truncate">${escapeHtml(r.title || "Resume")} • Updated ${escapeHtml(updatedStr)}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="loadResumeFromProfile('${escapeAttr(r.id)}')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+              <i class="fa-solid fa-pen-to-square mr-1"></i>View / Edit
+            </button>
+            <button onclick="removeResumeFromProfile('${escapeAttr(r.id)}')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Render ATS Scores
+  if (!scores.length) {
+    scoresBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No ATS checks yet. Run the ATS Checker to track your progress!</p>`;
+  } else {
+    scoresBox.innerHTML = scores.map(item => {
+      const score = Number(item.score || 0);
+      const badgeColor = score >= 80
+        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+        : score >= 60
+        ? "bg-amber-50 text-amber-700 border-amber-200"
+        : "bg-rose-50 text-rose-700 border-rose-200";
+      const dateStr = item.createdAt?.toDate
+        ? item.createdAt.toDate().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+        : "Just now";
+      return `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.role || "Software Developer")}</p>
+            <p class="text-[11px] text-slate-500">${escapeHtml(dateStr)}</p>
+          </div>
+          <span class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold border ${badgeColor}">${score}/100</span>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+function closeProfileModal() {
+  document.getElementById("profile-modal")?.classList.add("hidden");
+}
+
+function loadResumeFromProfile(docId) {
+  const found = cachedProfileResumes.find(r => r.id === docId);
+  if (!found) return;
+
+  activeResumeDocId = docId;
+  resumeState = {
+    name: found.name || '',
+    title: found.title || '',
+    email: found.email || '',
+    phone: found.phone || '',
+    location: found.location || '',
+    linkedin: found.linkedin || '',
+    github: found.github || '',
+    summary: found.summary || '',
+    skills: found.skills || '',
+    experience: Array.isArray(found.experience) ? found.experience : [],
+    projects: Array.isArray(found.projects) ? found.projects : [],
+    education: Array.isArray(found.education) ? found.education : [],
+    certifications: found.certifications || ''
+  };
+
+  populateFormFromState();
+  renderDynamicFormLists();
+  renderResumePreview();
+  closeProfileModal();
+  switchTab('builder');
+  showToast("Resume loaded! Edit & click Save Resume to update.", "success");
+}
+
+let pendingDeleteDocId = null;
+
+function removeResumeFromProfile(docId) {
+  pendingDeleteDocId = docId;
+  document.getElementById("delete-confirm-modal")?.classList.remove("hidden");
+}
+
+function closeDeleteModal() {
+  pendingDeleteDocId = null;
+  document.getElementById("delete-confirm-modal")?.classList.add("hidden");
+}
+
+async function confirmDeleteResume() {
+  if (!pendingDeleteDocId) return;
+
+  const btn = document.getElementById("confirm-delete-btn");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Deleting...';
+  }
+
+  const docIdToDelete = pendingDeleteDocId;
+  const ok = await window.deleteSavedResume(docIdToDelete);
+
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "Yes, Delete";
+  }
+
+  closeDeleteModal();
+
+  if (ok) {
+    if (activeResumeDocId === docIdToDelete) activeResumeDocId = null;
+    openProfileModal();
+  }
 }

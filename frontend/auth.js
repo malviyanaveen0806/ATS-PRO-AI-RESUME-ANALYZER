@@ -15,7 +15,10 @@ import {
 import {
   getFirestore,
   collection,
+  doc,
   addDoc,
+  updateDoc,
+  deleteDoc,
   getDocs,
   query,
   orderBy,
@@ -168,24 +171,59 @@ window.loadATSHistory = async () => {
   }
 };
 
-// 5. Resume Builder Data Cloud mein Save karein
-window.saveResumeToCloud = async (resumeData) => {
-  if (!auth.currentUser) return window.openAuthModal();
+// Save New Resume OR Update Existing Resume
+window.saveResumeToCloud = async (resumeData, docId = null) => {
+  if (!auth.currentUser) {
+    window.openAuthModal();
+    return null;
+  }
   try {
-    await addDoc(collection(db, "users", auth.currentUser.uid, "saved_resumes"), {
-      ...resumeData,
-      updatedAt: serverTimestamp()
-    });
-    if (typeof showToast === "function") {
-      showToast("Resume saved to your profile!", "success");
+    if (docId) {
+      await updateDoc(doc(db, "users", auth.currentUser.uid, "saved_resumes", docId), {
+        ...resumeData,
+        updatedAt: serverTimestamp()
+      });
+      if (typeof showToast === "function") showToast("Resume updated in your profile!", "success");
+      return docId;
     } else {
-      alert("Resume saved to your profile!");
+      const ref = await addDoc(collection(db, "users", auth.currentUser.uid, "saved_resumes"), {
+        ...resumeData,
+        updatedAt: serverTimestamp()
+      });
+      if (typeof showToast === "function") showToast("Resume saved to your profile!", "success");
+      return ref.id;
     }
   } catch (err) {
-    if (typeof showToast === "function") {
-      showToast("Could not save resume: " + err.message, "error");
-    } else {
-      alert("Save error: " + err.message);
-    }
+    if (typeof showToast === "function") showToast("Could not save resume: " + err.message, "error");
+    return null;
+  }
+};
+
+// Load All Saved Resumes
+window.loadSavedResumes = async () => {
+  if (!auth.currentUser) return [];
+  try {
+    const q = query(
+      collection(db, "users", auth.currentUser.uid, "saved_resumes"),
+      orderBy("updatedAt", "desc")
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (err) {
+    console.error("Failed to load resumes:", err);
+    return [];
+  }
+};
+
+// Delete Saved Resume
+window.deleteSavedResume = async (docId) => {
+  if (!auth.currentUser || !docId) return false;
+  try {
+    await deleteDoc(doc(db, "users", auth.currentUser.uid, "saved_resumes", docId));
+    if (typeof showToast === "function") showToast("Resume removed from your profile.", "info");
+    return true;
+  } catch (err) {
+    if (typeof showToast === "function") showToast("Delete failed: " + err.message, "error");
+    return false;
   }
 };
