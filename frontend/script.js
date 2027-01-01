@@ -164,7 +164,8 @@ async function runBackendATSAnalysis() {
       const analysis = data.analysis || {};
       const roleToSave = analysis.detected_role || document.getElementById("detected-role-label")?.innerText || "Software Developer";
       const scoreToSave = analysis.overall_score ?? 0;
-      window.saveATSHistory(scoreToSave, roleToSave, resumeTextForGit);
+      const resumeNameToSave = fileToSend?.name || resumeState.name || "Uploaded Resume";
+      window.saveATSHistory(scoreToSave, roleToSave, resumeTextForGit, resumeNameToSave);
     }
     
   } catch (err) {
@@ -993,24 +994,40 @@ function closeHistoryModal() {
 
 
 // =====================
+// =====================
 let cachedProfileResumes = [];
+let pendingDeleteDocId = null;
+let pendingDeleteType = null; // 'resume' or 'score'
 
-async function openProfileModal() {
+function switchProfileTab(tabName) {
+  ['overview', 'scores', 'resumes'].forEach(t => {
+    document.getElementById(`ptab-${t}`)?.classList.toggle('hidden', t !== tabName);
+    const btn = document.getElementById(`ptab-btn-${t}`);
+    if (btn) {
+      btn.className = t === tabName
+        ? 'px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 transition'
+        : 'px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition';
+    }
+  });
+}
+
+async function openProfileModal(defaultTab = 'overview') {
   if (!requireAuth('view your profile')) return;
 
   const modal = document.getElementById("profile-modal");
-  const nameEl = document.getElementById("profile-user-name");
-  const emailEl = document.getElementById("profile-user-email");
-  const resumesBox = document.getElementById("profile-resumes-list");
-  const scoresBox = document.getElementById("profile-scores-list");
-
   if (!modal) return;
   modal.classList.remove("hidden");
+  switchProfileTab(defaultTab);
 
   const u = window.currentUser;
-  if (nameEl) nameEl.textContent = u?.displayName || u?.email?.split("@")[0] || "User";
-  if (emailEl) emailEl.textContent = u?.email || "";
+  const displayName = u?.displayName || u?.email?.split("@")[0] || "User";
+  document.getElementById("profile-user-name").textContent = displayName;
+  document.getElementById("profile-user-email").textContent = u?.email || "";
+  document.getElementById("overview-name").textContent = displayName;
+  document.getElementById("overview-email").textContent = u?.email || "";
 
+  const resumesBox = document.getElementById("profile-resumes-list");
+  const scoresBox = document.getElementById("profile-scores-list");
   resumesBox.innerHTML = `<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading resumes...</p>`;
   scoresBox.innerHTML = `<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading scores...</p>`;
 
@@ -1020,10 +1037,12 @@ async function openProfileModal() {
   ]);
 
   cachedProfileResumes = resumes;
+  document.getElementById("profile-stat-resumes").textContent = resumes.length;
+  document.getElementById("profile-stat-scores").textContent = scores.length;
 
-  // Render Saved Resumes
+  // Render My Resumes
   if (!resumes.length) {
-    resumesBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No saved resumes yet. Build one and click <strong>Save Resume</strong>!</p>`;
+    resumesBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No saved resumes yet. Build or analyze one and click <strong>Save Resume</strong>!</p>`;
   } else {
     resumesBox.innerHTML = resumes.map(r => {
       const updatedStr = r.updatedAt?.toDate
@@ -1050,7 +1069,7 @@ async function openProfileModal() {
     }).join("");
   }
 
-  // Render ATS Scores
+  // Render My ATS Scores (with Resume Name + Delete)
   if (!scores.length) {
     scoresBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No ATS checks yet. Run the ATS Checker to track your progress!</p>`;
   } else {
@@ -1067,10 +1086,16 @@ async function openProfileModal() {
       return `
         <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.role || "Software Developer")}</p>
-            <p class="text-[11px] text-slate-500">${escapeHtml(dateStr)}</p>
+            <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.resumeName || item.role || "Resume")}</p>
+            <p class="text-[11px] text-slate-500 truncate">${escapeHtml(item.role || "Software Developer")} • ${escapeHtml(dateStr)}</p>
           </div>
-          <span class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold border ${badgeColor}">${score}/100</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold border ${badgeColor}">${score}/100</span>
+            <button onclick="removeScoreFromProfile('${escapeAttr(item.id)}')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
         </div>
       `;
     }).join("");
@@ -1110,15 +1135,21 @@ function loadResumeFromProfile(docId) {
   showToast("Resume loaded! Edit & click Save Resume to update.", "success");
 }
 
-let pendingDeleteDocId = null;
-
 function removeResumeFromProfile(docId) {
   pendingDeleteDocId = docId;
+  pendingDeleteType = 'resume';
+  document.getElementById("delete-confirm-modal")?.classList.remove("hidden");
+}
+
+function removeScoreFromProfile(docId) {
+  pendingDeleteDocId = docId;
+  pendingDeleteType = 'score';
   document.getElementById("delete-confirm-modal")?.classList.remove("hidden");
 }
 
 function closeDeleteModal() {
   pendingDeleteDocId = null;
+  pendingDeleteType = null;
   document.getElementById("delete-confirm-modal")?.classList.add("hidden");
 }
 
@@ -1132,7 +1163,10 @@ async function confirmDeleteResume() {
   }
 
   const docIdToDelete = pendingDeleteDocId;
-  const ok = await window.deleteSavedResume(docIdToDelete);
+  const typeToDelete = pendingDeleteType;
+  const ok = typeToDelete === 'score'
+    ? await window.deleteATSHistory(docIdToDelete)
+    : await window.deleteSavedResume(docIdToDelete);
 
   if (btn) {
     btn.disabled = false;
@@ -1142,7 +1176,9 @@ async function confirmDeleteResume() {
   closeDeleteModal();
 
   if (ok) {
-    if (activeResumeDocId === docIdToDelete) activeResumeDocId = null;
-    openProfileModal();
+    if (typeToDelete === 'resume' && activeResumeDocId === docIdToDelete) {
+      activeResumeDocId = null;
+    }
+    openProfileModal(typeToDelete === 'score' ? 'scores' : 'resumes');
   }
 }

@@ -120,37 +120,19 @@ onAuthStateChanged(auth, (user) => {
 });
 
 
-// 3. ATS Score History Save karein
-// window.saveATSHistory = async (score, role, resumeText) => {
-//   if (!auth.currentUser) return; // Guest mode mein skip
-//   try {
-//     await addDoc(collection(db, "users", auth.currentUser.uid, "ats_history"), {
-//       score: score,
-//       role: role || "Software Developer",
-//       resumeSnippet: (resumeText || "").slice(0, 150),
-//       createdAt: serverTimestamp()
-//     });
-//     console.log("ATS history saved!");
-//   } catch (err) {
-//     console.error("Failed to save ATS history:", err);
-//   }
-// };
 
-window.saveATSHistory = async (score, role, resumeText) => {
-  if (!auth.currentUser) {
-    console.log("Guest mode: login nahi hai, score save nahi hua.");
-    return;
-  }
+window.saveATSHistory = async (score, role, resumeText, resumeName = "Uploaded Resume") => {
+  if (!auth.currentUser) return;
   try {
-    const docRef = await addDoc(collection(db, "users", auth.currentUser.uid, "ats_history"), {
+    await addDoc(collection(db, "users", auth.currentUser.uid, "ats_history"), {
       score: Number(score) || 0,
       role: role || "Software Developer",
+      resumeName: resumeName || "Uploaded Resume",
       resumeSnippet: (resumeText || "").slice(0, 150),
       createdAt: serverTimestamp()
     });
-    console.log("✅ Saved to Firestore! Doc ID:", docRef.id);
   } catch (err) {
-    console.error("❌ Firestore Save Error:", err.code, err.message);
+    console.error("Firestore Save Error:", err);
   }
 };
 
@@ -221,6 +203,19 @@ window.deleteSavedResume = async (docId) => {
   try {
     await deleteDoc(doc(db, "users", auth.currentUser.uid, "saved_resumes", docId));
     if (typeof showToast === "function") showToast("Resume removed from your profile.", "info");
+    return true;
+  } catch (err) {
+    if (typeof showToast === "function") showToast("Delete failed: " + err.message, "error");
+    return false;
+  }
+};
+
+// Delete Single ATS Score Entry
+window.deleteATSHistory = async (docId) => {
+  if (!auth.currentUser || !docId) return false;
+  try {
+    await deleteDoc(doc(db, "users", auth.currentUser.uid, "ats_history", docId));
+    if (typeof showToast === "function") showToast("ATS score deleted.", "info");
     return true;
   } catch (err) {
     if (typeof showToast === "function") showToast("Delete failed: " + err.message, "error");

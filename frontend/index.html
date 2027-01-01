@@ -33,10 +33,10 @@
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
 </head>
 
-<!-- My Profile Modal -->
+<!-- Advanced My Profile Dashboard Modal -->
 <div id="profile-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
   <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-    <!-- Header -->
+    <!-- Top Header -->
     <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
@@ -52,25 +52,59 @@
       </button>
     </div>
 
-    <!-- Body -->
-    <div class="p-6 overflow-y-auto space-y-6">
-      <!-- My Resumes -->
-      <div>
-        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
-          <i class="fa-solid fa-file-lines text-indigo-600 mr-1.5"></i>My Saved Resumes
-        </h4>
-        <div id="profile-resumes-list" class="space-y-2.5">
-          <p class="text-xs text-slate-400">Loading your resumes...</p>
+    <!-- 3 Tabs Bar -->
+    <div class="flex gap-1.5 px-6 pt-3 pb-2 border-b border-slate-200 bg-white">
+      <button id="ptab-btn-overview" onclick="switchProfileTab('overview')"
+        class="px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 transition">
+        <i class="fa-solid fa-id-card mr-1.5"></i>My Profile
+      </button>
+      <button id="ptab-btn-scores" onclick="switchProfileTab('scores')"
+        class="px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+        <i class="fa-solid fa-chart-line mr-1.5"></i>My ATS Scores
+      </button>
+      <button id="ptab-btn-resumes" onclick="switchProfileTab('resumes')"
+        class="px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+        <i class="fa-solid fa-file-lines mr-1.5"></i>My Resumes
+      </button>
+    </div>
+
+    <!-- Tab Contents -->
+    <div class="p-6 overflow-y-auto flex-1">
+      <!-- Tab 1: My Profile -->
+      <div id="ptab-overview" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Saved Resumes</p>
+            <p id="profile-stat-resumes" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">ATS Checks</p>
+            <p id="profile-stat-scores" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          </div>
+        </div>
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs">
+          <div class="flex justify-between">
+            <span class="text-slate-500 font-semibold">Name</span>
+            <span id="overview-name" class="text-slate-900 font-bold">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500 font-semibold">Email</span>
+            <span id="overview-email" class="text-slate-900 font-bold">-</span>
+          </div>
         </div>
       </div>
 
-      <!-- My ATS Scores -->
-      <div>
-        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
-          <i class="fa-solid fa-chart-line text-emerald-600 mr-1.5"></i>My ATS Score History
-        </h4>
+      <!-- Tab 2: My ATS Scores -->
+      <div id="ptab-scores" class="hidden space-y-2.5">
         <div id="profile-scores-list" class="space-y-2.5">
           <p class="text-xs text-slate-400">Loading your scores...</p>
+        </div>
+      </div>
+
+      <!-- Tab 3: My Resumes -->
+      <div id="ptab-resumes" class="hidden space-y-2.5">
+        <div id="profile-resumes-list" class="space-y-2.5">
+          <p class="text-xs text-slate-400">Loading your resumes...</p>
         </div>
       </div>
     </div>
