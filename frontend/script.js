@@ -47,6 +47,7 @@ function setSelectedFile(file) {
 }
 
 function sendBuiltResumeToATS(switchToTabFlag = true) {
+  if (!requireAuth('send your resume to ATS Checker')) return;
   const text = getBuiltResumePlainText();
   document.getElementById('ats-resume-text').value = text;
   const blob = new Blob([text], { type: 'text/plain' });
@@ -114,6 +115,7 @@ function autoFillGitHubFromText(text) {
 
 // MAIN BACKEND CALL: POST /api/analyze-resume
 async function runBackendATSAnalysis() {
+  if (!requireAuth('run ATS analysis')) return;
   const btn = document.getElementById('analyze-btn');
   const jdText = document.getElementById('ats-jd-text').value.trim();
   const pastedText = document.getElementById('ats-resume-text').value.trim();
@@ -223,6 +225,7 @@ function renderATSResults(result) {
 
 // LIVE JOBS CALL: GET /api/jobs
 function manualFetchJobs() {
+  if (!requireAuth('search live jobs')) return;
   const role = document.getElementById('job-role-input').value.trim() || 'Software Developer';
   const location = document.getElementById('job-location-input').value.trim() || 'India';
   const jobType = document.getElementById('job-type-select').value;
@@ -515,7 +518,24 @@ async function downloadDOCX() {
   a.click(); URL.revokeObjectURL(url);
 }
 
+// Auth Guard: Login check + auto-open modal
+function requireAuth(actionLabel = "use this feature") {
+  if (!window.currentUser) {
+    if (typeof showToast === "function") {
+      showToast(`Please sign in to ${actionLabel}.`, "info");
+    }
+    if (typeof window.openAuthModal === "function") {
+      window.openAuthModal();
+    }
+    return false;
+  }
+  return true;
+}
+
 function switchTab(tabName) {
+  if ((tabName === 'analyzer' || tabName === 'jobs') && !requireAuth(tabName === 'analyzer' ? 'use ATS Checker' : 'view Job Matches')) {
+    return;
+  }
   ['builder', 'analyzer', 'jobs'].forEach(t => {
     document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
     const btn = document.getElementById(`tab-btn-${t}`);
@@ -859,6 +879,7 @@ function saveCurrentBuilderResume() {
 
 // Score History Modal
 async function openHistoryModal() {
+  if (!requireAuth('view your Score History')) return;
   const modal = document.getElementById("history-modal");
   const container = document.getElementById("history-list-container");
   if (!modal || !container) return;
