@@ -268,7 +268,7 @@ def github_proof_check(req: GitHubProofRequest):
         if resp.status_code == 404:
             return {"success": False, "detail": f"GitHub user '{username}' not found. Please enter a valid username (e.g., octocat)."}
         if resp.status_code != 200:
-            return {"success": False, "detail": "GitHub API rate limit or temporary error. Please try again shortly."}
+            return {"success": False, "detail": "We're temporarily unable to verify this GitHub profile. Please try again in a few moments."}
 
         repos = resp.json()
         # Collect repository languages, names, and descriptions together
