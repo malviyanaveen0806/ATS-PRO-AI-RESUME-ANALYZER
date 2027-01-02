@@ -5,8 +5,8 @@
 ---
 
 ## 🌐 Live Demo
-- **Frontend (Vercel):** [https://ats-pro-ai-resume-analyzer-frontend.vercel.app](https://ats-pro-ai-resume-analyzer-frontend.vercel.app)
-- **Backend API (Render):** [https://ats-pro-ai-resume-analyzer.onrender.com/docs](https://ats-pro-ai-resume-analyzer.onrender.com/docs)
+- **Live App (ATSora):** [https://atsora-resume.vercel.app](https://atsora-resume.vercel.app)
+- **Backend API (Docs):** [https://atsora-api.onrender.com/docs](https://atsora-api.onrender.com/docs)
 
 ---
 

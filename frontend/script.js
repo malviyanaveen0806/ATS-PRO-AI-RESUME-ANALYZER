@@ -1,7 +1,7 @@
 // =========================================================================
 // API CONNECTION (Change URL here after deploying to Render)
 // =========================================================================
-const API_BASE_URL = "https://ats-pro-ai-resume-analyzer.onrender.com";
+const API_BASE_URL = "https://atsora-api.onrender.com";
 
 if (window.pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
