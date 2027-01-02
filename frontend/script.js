@@ -1,5 +1,5 @@
 // =========================================================================
-// BACKEND API CONNECTION (Change URL here after deploying to Render)
+// API CONNECTION (Change URL here after deploying to Render)
 // =========================================================================
 const API_BASE_URL = "https://ats-pro-ai-resume-analyzer.onrender.com";
 
@@ -43,11 +43,11 @@ function setSelectedFile(file) {
   document.getElementById('upload-filename').textContent = file.name;
   document.getElementById('upload-wordcount').textContent = `${Math.round(file.size / 1024)} KB`;
   document.getElementById('upload-status').classList.remove('hidden');
-  showToast(`Selected: ${file.name}. Ready to analyze!`, 'success');
+  showToast(`Selected: ${file.name}. Ready to scan!`, 'success');
 }
 
 function sendBuiltResumeToATS(switchToTabFlag = true) {
-  if (!requireAuth('send your resume to ATS Checker')) return;
+  if (!requireAuth('run an ATS audit on your resume')) return;
   const text = getBuiltResumePlainText();
   document.getElementById('ats-resume-text').value = text;
   const blob = new Blob([text], { type: 'text/plain' });
@@ -56,7 +56,7 @@ function sendBuiltResumeToATS(switchToTabFlag = true) {
   if (switchToTabFlag) switchTab('analyzer');
 }
 
-// Recruiter 6-Second Heat-Check
+// Recruiter 6-Second Glance
 let heatCheckActive = false;
 function toggleHeatCheck() {
   const preview = document.getElementById('resume-preview');
@@ -76,10 +76,10 @@ function toggleHeatCheck() {
         '<span class="heat-highlight font-bold text-slate-900">$1</span>'
       );
     });
-    btn.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i> Exit Eye Scan';
+    btn.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i> Exit Glance Mode';
     btn.classList.replace('bg-amber-50', 'bg-amber-500');
     btn.classList.replace('text-amber-800', 'text-white');
-    showToast('Recruiter 6-Second Heat-Check ON! Yellow = scanned first.', 'info');
+    showToast('6-Sec Recruiter Glance ON — highlighted metrics are noticed first.', 'info');
   } else {
     preview.querySelectorAll('li, p').forEach(el => {
       if (el.dataset.originalHtml) {
@@ -87,7 +87,7 @@ function toggleHeatCheck() {
         delete el.dataset.originalHtml;
       }
     });
-    btn.innerHTML = '<i class="fa-solid fa-eye mr-1"></i> 6-Sec Eye Scan';
+    btn.innerHTML = '<i class="fa-solid fa-eye mr-1"></i> 6-Sec Recruiter Glance';
     btn.classList.replace('bg-amber-500', 'bg-amber-50');
     btn.classList.remove('text-white');
     btn.classList.add('text-amber-800');
@@ -105,17 +105,16 @@ function autoFillGitHubFromText(text) {
     const input = document.getElementById('github-username-input');
     if (input) {
       input.value = username;
-      showToast(`GitHub detected: @${username}`, 'info');
+      showToast(`GitHub profile detected: @${username}`, 'info');
       return username;
     }
   }
-  console.log('GitHub link not found in text:', cleaned.slice(0, 300));
   return null;
 }
 
-// MAIN BACKEND CALL: POST /api/analyze-resume
+// MAIN ANALYSIS CALL: POST /api/analyze-resume
 async function runBackendATSAnalysis() {
-  if (!requireAuth('run ATS analysis')) return;
+  if (!requireAuth('run an MNC ATS scan')) return;
   const btn = document.getElementById('analyze-btn');
   const jdText = document.getElementById('ats-jd-text').value.trim();
   const pastedText = document.getElementById('ats-resume-text').value.trim();
@@ -125,7 +124,7 @@ async function runBackendATSAnalysis() {
     fileToSend = new File([new Blob([pastedText], { type: 'text/plain' })], 'pasted_resume.txt', { type: 'text/plain' });
   }
   if (!fileToSend) {
-    showToast('Please upload a PDF/DOCX/TXT resume first!', 'error');
+    showToast('Please upload a PDF, DOCX, or TXT resume first.', 'error');
     return;
   }
 
@@ -134,8 +133,7 @@ async function runBackendATSAnalysis() {
   formData.append('job_description', jdText);
 
   btn.disabled = true;
-  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing with AI + ML Backend...';
-  console.log('Sending request to:', `${API_BASE_URL}/api/analyze-resume`);
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Running MNC ATS Scan...';
 
   try {
     const response = await fetch(`${API_BASE_URL}/api/analyze-resume`, {
@@ -143,10 +141,9 @@ async function runBackendATSAnalysis() {
       body: formData
     });
     const data = await response.json();
-    console.log('Backend Response:', data);
 
     if (!response.ok || !data.success) {
-      throw new Error(data.detail || 'Backend analysis failed');
+      throw new Error(data.detail || 'Could not complete the ATS scan. Please try again.');
     }
 
     renderATSResults(data.analysis);
@@ -156,10 +153,8 @@ async function runBackendATSAnalysis() {
     if (detectedGitUser) {
       runGitHubProofCheck();
     }
-    showToast('AI + ML Analysis Complete!', 'success');
-     
-    console.log("DEBUG:", { hasFunction: typeof window.saveATSHistory, user: window.currentUser, score: data.analysis?.overall_score });
-    
+    showToast('MNC ATS Audit Complete!', 'success');
+
     if (typeof window.saveATSHistory === "function") {
       const analysis = data.analysis || {};
       const roleToSave = analysis.detected_role || document.getElementById("detected-role-label")?.innerText || "Software Developer";
@@ -167,13 +162,13 @@ async function runBackendATSAnalysis() {
       const resumeNameToSave = fileToSend?.name || resumeState.name || "Uploaded Resume";
       window.saveATSHistory(scoreToSave, roleToSave, resumeTextForGit, resumeNameToSave);
     }
-    
+
   } catch (err) {
     console.error('ATS Error:', err);
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(`Scan failed: ${err.message}`, 'error');
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="fa-solid fa-magnifying-glass-chart"></i> Run Real AI + ML ATS Analysis';
+    btn.innerHTML = '<i class="fa-solid fa-magnifying-glass-chart"></i> Run MNC ATS Scan →';
   }
 }
 
@@ -289,30 +284,28 @@ function renderStartupBoardLinks(role, location = 'India') {
   `;
 }
 
-
 async function fetchLiveJobsFromBackend(role, location = 'India', jobType = 'all') {
   renderStartupBoardLinks(role, location);
   const container = document.getElementById('live-jobs-container');
-  container.innerHTML = `<div class="col-span-2 p-8 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Fetching live jobs for "${escapeHtml(role)}"...</div>`;
+  container.innerHTML = `<div class="col-span-2 p-8 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Fetching live openings for "${escapeHtml(role)}"...</div>`;
 
   try {
     const url = `${API_BASE_URL}/api/jobs?role=${encodeURIComponent(role)}&location=${encodeURIComponent(location)}&job_type=${encodeURIComponent(jobType)}`;
     const response = await fetch(url);
     const data = await response.json();
-    console.log('Jobs Response:', data);
-    
+
     if (!response.ok || !data.success) throw new Error('Failed to fetch jobs');
     renderLiveJobCards(data.jobs || []);
   } catch (err) {
     console.error('Job Fetch Error:', err);
-    container.innerHTML = `<div class="col-span-2 p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">Could not load live jobs. Check that FastAPI backend &amp; RAPIDAPI_KEY are configured.</div>`;
+    container.innerHTML = `<div class="col-span-2 p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">Could not load live openings right now. Please try again in a moment.</div>`;
   }
 }
 
 function renderLiveJobCards(jobs) {
   const container = document.getElementById('live-jobs-container');
   if (!jobs.length) {
-    container.innerHTML = `<div class="col-span-2 bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">No live jobs found for this search. Try another role or location.</div>`;
+    container.innerHTML = `<div class="col-span-2 bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">No live openings found for this search. Try another role or location.</div>`;
     return;
   }
 
@@ -481,9 +474,6 @@ function renderResumePreview() {
       ${contacts.length ? `<p class="${t.contact}">${contacts.map(escapeHtml).join(' &nbsp;|&nbsp; ')}</p>` : ''}
     </div>`;
 
-      
-
-
   if (r.summary) {
     html += `<div class="${t.section}">
       <h2 class="${t.heading}">Professional Summary</h2>
@@ -592,7 +582,7 @@ function requireAuth(actionLabel = "use this feature") {
 }
 
 function switchTab(tabName) {
-  if ((tabName === 'analyzer' || tabName === 'jobs') && !requireAuth(tabName === 'analyzer' ? 'use ATS Checker' : 'view Job Matches')) {
+  if ((tabName === 'analyzer' || tabName === 'jobs') && !requireAuth(tabName === 'analyzer' ? 'use the ATS Audit' : 'view Job Matches')) {
     return;
   }
   ['builder', 'analyzer', 'jobs'].forEach(t => {
@@ -621,7 +611,7 @@ window.addEventListener('DOMContentLoaded', loadSampleProfile);
 // Referral DM Generator
 async function draftReferralDM(company, role) {
   const skills = (document.getElementById('f-skills')?.value || '').trim();
-  showToast(`Drafting referral DM for ${company}...`, 'info');
+  showToast(`Drafting referral message for ${company}...`, 'info');
   try {
     const res = await fetch(`${API_BASE_URL}/api/generate-referral`, {
       method: 'POST',
@@ -634,7 +624,7 @@ async function draftReferralDM(company, role) {
     await navigator.clipboard.writeText(m.linkedin_dm);
     alert(`${text}\n\n(LinkedIn DM automatically copied to clipboard!)`);
   } catch (err) {
-    showToast('Could not generate DM. Check backend.', 'error');
+    showToast('Could not generate referral message. Please try again.', 'error');
   }
 }
 
@@ -646,13 +636,13 @@ async function runTrapDetector() {
   const targetRole = (document.getElementById('ats-verdict-title')?.textContent || 'Software / AI Engineer').trim();
 
   if (resumeText.length < 30) {
-    showToast('Pehle resume upload karein ya Builder mein fill karein!', 'error');
+    showToast('Please upload a resume or fill in the Builder first.', 'error');
     return;
   }
 
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Scanning...';
-  container.innerHTML = '<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Finding interviewer trap questions from your resume...</p>';
+  container.innerHTML = '<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Identifying potential interview questions from your resume...</p>';
 
   try {
     const res = await fetch(`${API_BASE_URL}/api/interview-traps`, {
@@ -674,7 +664,7 @@ async function runTrapDetector() {
       </div>
     `).join('') || '<p class="text-xs text-slate-400">No traps detected.</p>';
   } catch (err) {
-    container.innerHTML = '<p class="text-xs text-rose-600">Error connecting to backend.</p>';
+    container.innerHTML = '<p class="text-xs text-rose-600">Service temporarily unavailable. Please try again.</p>';
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-shield-halved mr-1"></i> Detect Trap Questions';
@@ -693,7 +683,7 @@ async function runGitHubProofCheck() {
   }
 
   if (!username) {
-    showToast('Pehle apna GitHub username enter karein!', 'error');
+    showToast('Please enter your GitHub username first.', 'error');
     return;
   }
 
@@ -707,7 +697,7 @@ async function runGitHubProofCheck() {
   const resumeSkills = skillBadges.length ? skillBadges : fallbackSkills;
 
   if (!resumeSkills.length) {
-    showToast('Pehle resume analyze karein ya Skills field fill karein!', 'error');
+    showToast('Please run an ATS scan or add skills in the Builder first.', 'error');
     return;
   }
 
@@ -724,7 +714,7 @@ async function runGitHubProofCheck() {
     const data = await res.json();
 
     if (!data.success) {
-      container.innerHTML = `<p class="text-xs text-rose-600 font-semibold">${escapeHtml(data.detail || 'Could not verify GitHub.')}</p>`;
+      container.innerHTML = `<p class="text-xs text-rose-600 font-semibold">${escapeHtml(data.detail || 'Could not verify GitHub profile.')}</p>`;
       return;
     }
 
@@ -761,27 +751,27 @@ async function runGitHubProofCheck() {
       ` : ''}
     `;
   } catch (err) {
-    container.innerHTML = '<p class="text-xs text-rose-600">Error connecting to backend.</p>';
+    container.innerHTML = '<p class="text-xs text-rose-600">Service temporarily unavailable. Please try again.</p>';
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-brands fa-github mr-1"></i> Verify Skills';
   }
 }
 
-// AI-Slop & Buzzword Detector
+// Authenticity & Buzzword Detector
 async function runAISlopCheck() {
   const btn = document.getElementById('slop-btn');
   const container = document.getElementById('ai-slop-result');
   const resumeText = (document.getElementById('ats-resume-text')?.value || getBuiltResumePlainText()).trim();
 
   if (resumeText.length < 20) {
-    showToast('Pehle resume upload karein ya Builder mein fill karein!', 'error');
+    showToast('Please upload a resume or fill in the Builder first.', 'error');
     return;
   }
 
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Scanning...';
-  container.innerHTML = '<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Scanning for robotic buzzwords...</p>';
+  container.innerHTML = '<p class="text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Scanning for overused buzzwords...</p>';
 
   try {
     const res = await fetch(`${API_BASE_URL}/api/ai-slop-check`, {
@@ -814,10 +804,10 @@ async function runAISlopCheck() {
             </div>
           `).join('')}
         </div>
-      ` : '<p class="text-xs text-emerald-700 font-semibold">Zero AI-slop buzzwords found! Your resume sounds authentic.</p>'}
+      ` : '<p class="text-xs text-emerald-700 font-semibold">Zero robotic buzzwords found! Your resume sounds authentic.</p>'}
     `;
   } catch (err) {
-    container.innerHTML = '<p class="text-xs text-rose-600">Error connecting to backend.</p>';
+    container.innerHTML = '<p class="text-xs text-rose-600">Service temporarily unavailable. Please try again.</p>';
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Check Authenticity';
@@ -835,7 +825,7 @@ function toggleATPXRay() {
   const rawText = (window.lastParsedResumeText || document.getElementById('ats-resume-text')?.value || getBuiltResumePlainText() || '').trim();
 
   if (!rawText || rawText.length < 10) {
-    showToast('Pehle resume upload karein ya analyze karein!', 'error');
+    showToast('Please upload or scan a resume first.', 'error');
     return;
   }
 
@@ -862,9 +852,9 @@ function toggleATPXRay() {
       badge(words >= 150 && words <= 1000, `Length: ${words} words`)
     ].join('');
 
-    btn.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i> Hide Bot X-Ray';
+    btn.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i> Hide ATS X-Ray';
   } else {
-    btn.innerHTML = '<i class="fa-solid fa-code mr-1"></i> Show Bot X-Ray';
+    btn.innerHTML = '<i class="fa-solid fa-code mr-1"></i> Show ATS X-Ray';
   }
 }
 
@@ -876,7 +866,7 @@ async function saveAnalyzedResumeToProfile() {
   const rawText = (window.lastParsedResumeText || document.getElementById('ats-resume-text')?.value || '').trim();
 
   if (rawText.length < 30) {
-    showToast('First, upload your resume and click Run Analysis!', 'error');
+    showToast('Please upload your resume and run an ATS scan first.', 'error');
     return;
   }
 
@@ -892,7 +882,7 @@ async function saveAnalyzedResumeToProfile() {
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      throw new Error(data.detail || 'Could not parse resume.');
+      throw new Error(data.detail || 'Could not process resume.');
     }
 
     const parsed = data.resume_data || {};
@@ -929,7 +919,6 @@ async function saveAnalyzedResumeToProfile() {
   btn.innerHTML = '<i class="fa-solid fa-bookmark mr-1"></i> Save Resume';
 }
 
-
 let activeResumeDocId = null;
 
 async function saveCurrentBuilderResume() {
@@ -958,7 +947,7 @@ async function openHistoryModal() {
   const history = await window.loadATSHistory();
 
   if (!history.length) {
-    container.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">No saved scores yet. Run an ATS analysis to track your progress!</p>`;
+    container.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">No saved scores yet. Run an ATS audit to track your progress!</p>`;
     return;
   }
 
@@ -992,9 +981,9 @@ function closeHistoryModal() {
   document.getElementById("history-modal")?.classList.add("hidden");
 }
 
-
-// =====================
-// =====================
+// =========================================================================
+// 3-TAB PROFILE DASHBOARD
+// =========================================================================
 let cachedProfileResumes = [];
 let pendingDeleteDocId = null;
 let pendingDeleteType = null; // 'resume' or 'score'
@@ -1042,7 +1031,7 @@ async function openProfileModal(defaultTab = 'overview') {
 
   // Render My Resumes
   if (!resumes.length) {
-    resumesBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No saved resumes yet. Build or analyze one and click <strong>Save Resume</strong>!</p>`;
+    resumesBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No saved resumes yet. Build or scan one and click <strong>Save Resume</strong>!</p>`;
   } else {
     resumesBox.innerHTML = resumes.map(r => {
       const updatedStr = r.updatedAt?.toDate
@@ -1071,7 +1060,7 @@ async function openProfileModal(defaultTab = 'overview') {
 
   // Render My ATS Scores (with Resume Name + Delete)
   if (!scores.length) {
-    scoresBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No ATS checks yet. Run the ATS Checker to track your progress!</p>`;
+    scoresBox.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No ATS scans yet. Run an audit to track your progress!</p>`;
   } else {
     scoresBox.innerHTML = scores.map(item => {
       const score = Number(item.score || 0);

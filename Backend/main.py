@@ -1,22 +1,21 @@
-from fastapi import FastAPI , UploadFile,File,Form,HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from resume_parser import extract_text_from_file
 from ats_engine import analyze_resume_with_ai
 from job_matcher import fetch_live_jobs
 import re
 
-app = FastAPI(title="ATSPro Real-World API")
+app = FastAPI(title="ATSora API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"]
-    
 )
 
 @app.get("/")
 def home():
-    return {"status":"ATSPro Backend Running"}
+    return {"status": "ATSora Backend Running"}
 
 def calculate_deterministic_ats_metrics(resume_text: str, jd_text: str = "") -> dict:
     text_lower = resume_text.lower()
@@ -108,7 +107,7 @@ async def analyze_resume(
         file_bytes = await file.read()
         resume_text = extract_text_from_file(file_bytes, file.filename)
         if not resume_text:
-            raise HTTPException(status_code=400, detail="Resume se text extract nahi ho paya")
+            raise HTTPException(status_code=400, detail="Could not extract text from the uploaded resume.")
 
         # 1. Deterministic MNC rule-based score (out of 85)
         metrics = calculate_deterministic_ats_metrics(resume_text, job_description)
@@ -131,13 +130,13 @@ async def analyze_resume(
         return {"success": True, "analysis": analysis, "extracted_text": resume_text}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    
+
 
 @app.get("/api/jobs")
 def get_matching_jobs(role: str, location: str = "India", job_type: str = "all"):
     jobs = fetch_live_jobs(role=role, location=location, job_type=job_type)
     return {"success": True, "count": len(jobs), "jobs": jobs}
-    
+
 
 from pydantic import BaseModel
 
@@ -183,7 +182,7 @@ def generate_referral_dm(req: ReferralRequest):
             "cold_email_body": f"Hi,\n\nI recently came across the {req.role} role at {req.company} and would love to apply. My core skills include {req.skills or 'Python, SQL, and building full-stack apps'}.\n\nI've attached my resume for your review. Would you be open to a quick referral?\n\nBest regards"
         }
     }
-    
+
 
 class TrapDetectorRequest(BaseModel):
     resume_text: str
@@ -246,8 +245,8 @@ def detect_interview_traps(req: TrapDetectorRequest):
             ]
         }
     }
-    
-    
+
+
 import requests
 from typing import List
 
@@ -257,21 +256,22 @@ class GitHubProofRequest(BaseModel):
 
 @app.post("/api/github-proof-check")
 def github_proof_check(req: GitHubProofRequest):
-    username = req.github_username.strip().replace("https://github.com/", "").replace("http://github.com/", "").strip("/").split("/")[0]
-    if not username:
-        raise HTTPException(status_code=400, detail="Valid GitHub username zaroori hai")
+    raw_input = req.github_username.strip()
+    username = re.sub(r"^(?:https?://)?(?:www\.)?github\.com/", "", raw_input, flags=re.IGNORECASE).strip("/").split("/")[0]
+    if not username or username.lower() in {"github.com", "www.github.com"}:
+        raise HTTPException(status_code=400, detail="Please enter a valid GitHub username.")
 
     try:
-        headers = {"Accept": "application/vnd.github+json", "User-Agent": "ATSPro-App"}
+        headers = {"Accept": "application/vnd.github+json", "User-Agent": "ATSora-App"}
         resp = requests.get(f"https://api.github.com/users/{username}/repos?per_page=100&sort=updated", headers=headers, timeout=10)
 
         if resp.status_code == 404:
-            return {"success": False, "detail": f"GitHub user '{username}' nahi mila."}
+            return {"success": False, "detail": f"GitHub user '{username}' not found. Please enter a valid username (e.g., octocat)."}
         if resp.status_code != 200:
-            return {"success": False, "detail": "GitHub API limit ya temporary error. Thodi der baad try karein."}
+            return {"success": False, "detail": "GitHub API rate limit or temporary error. Please try again shortly."}
 
         repos = resp.json()
-        # Repo languages, names aur descriptions ek jagah collect karein
+        # Collect repository languages, names, and descriptions together
         repo_langs = set()
         repo_corpus = []
         top_repos = []
@@ -303,7 +303,7 @@ def github_proof_check(req: GitHubProofRequest):
             if not s:
                 continue
             sl = s.lower()
-            # Language ya repo text mein match check karein
+            # Check for skill match in detected languages or repository metadata
             if sl in repo_langs or sl in full_text:
                 verified.append(s)
             else:
@@ -324,7 +324,6 @@ def github_proof_check(req: GitHubProofRequest):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    
 
 
 AI_SLOP_WORDS = {
@@ -371,7 +370,7 @@ def check_ai_slop(req: AISlopRequest):
                 "suggestion": fix
             })
 
-    # Har generic phrase par realistic penalty (max 100)
+    # Apply realistic penalty per generic phrase (capped at 85)
     penalty = min(85, total_hits * 9)
     authenticity_score = max(15, 100 - penalty)
 
@@ -389,8 +388,8 @@ def check_ai_slop(req: AISlopRequest):
         "verdict": verdict,
         "detected": detected
     }
-    
-    
+
+
 class ParseToBuilderRequest(BaseModel):
     resume_text: str
 
